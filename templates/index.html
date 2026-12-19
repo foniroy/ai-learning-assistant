@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScholarAI — Web-Based AI Learning Assistant</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <!-- Chart.js for Performance & Past-Paper Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
+  <!-- Mermaid.js for Mind Maps & Flowcharts -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">S</div>
+        <div>
+          <h1>ScholarAI</h1>
+          <span class="brand-sub">Session + Browser Study Hub</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Main modules">
+        <button class="nav-item active" data-tab="dashboard" onclick="switchTab('dashboard')">
+          <span class="nav-icon">📊</span>
+          <span>Progress &amp; Home</span>
+        </button>
+        <button class="nav-item" data-tab="documents" onclick="switchTab('documents')">
+          <span class="nav-icon">📄</span>
+          <span>Document Intelligence</span>
+        </button>
+        <button class="nav-item" data-tab="tutor" onclick="switchTab('tutor')">
+          <span class="nav-icon">🎓</span>
+          <span>AI Personal Tutor</span>
+        </button>
+        <button class="nav-item" data-tab="exam" onclick="switchTab('exam')">
+          <span class="nav-icon">📝</span>
+          <span>Smart Exam Prep</span>
+        </button>
+        <button class="nav-item" data-tab="planner" onclick="switchTab('planner')">
+          <span class="nav-icon">🗓️</span>
+          <span>Personalized Learning</span>
+        </button>
+        <button class="nav-item" data-tab="tools" onclick="switchTab('tools')">
+          <span class="nav-icon">🧠</span>
+          <span>Smart Learning Tools</span>
+        </button>
+      </nav>
+
+      <!-- Pomodoro Mini-Widget inside Sidebar -->
+      <div class="pomodoro-card">
+        <div class="pomodoro-header">
+          <span>⏱️ Study Timer</span>
+          <select id="pomo-mode-select" aria-label="Timer mode">
+            <option value="25">Focus 25m</option>
+            <option value="5">Short Break 5m</option>
+            <option value="15">Long Break 15m</option>
+            <option value="45">Deep Study 45m</option>
+          </select>
+        </div>
+        <div id="pomo-display" class="pomo-display">25:00</div>
+        <div class="pomo-actions">
+          <button id="pomo-toggle" class="btn btn-primary btn-sm">Start</button>
+          <button id="pomo-reset" class="btn btn-ghost btn-sm">Reset</button>
+        </div>
+        <small class="muted">Completed today: <strong id="pomo-today-mins">0</strong> mins</small>
+      </div>
+
+      <div class="sidebar-footer">
+        <div id="engine-status-pill" class="status-pill">Engine: Built-in NLP</div>
+        <button class="btn btn-ghost btn-sm btn-block" onclick="openSettingsModal()">⚙️ AI &amp; Goal Settings</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" onclick="toggleSidebar(true)" aria-label="Open menu">☰</button>
+          <div>
+            <h2 id="page-title">Progress Dashboard &amp; Quick Start</h2>
+            <p id="page-subtitle" class="muted">No database required — temporary session + browser storage active</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <label class="lang-picker" title="Explanation & generation language">
+            <span>Mode:</span>
+            <select id="global-language">
+              <option value="english">English</option>
+              <option value="bilingual">Bangla–English</option>
+              <option value="bangla">বাংলা (Bangla)</option>
+            </select>
+          </label>
+          <button id="theme-toggle" class="btn btn-ghost btn-sm" title="Toggle Light/Dark Theme">🌙 Dark</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <!-- MODULE 6: PROGRESS & DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel active">
+          <!-- Typical Workflow Quick Start Cards -->
+          <div class="quick-start-grid">
+            <div class="quick-card" onclick="switchTab('documents')">
+              <div class="quick-icon">📤</div>
+              <h3>1. Upload PDF</h3>
+              <p>Extract pages, index with RAG, ask questions with page citations, or compare PDFs.</p>
+            </div>
+            <div class="quick-card" onclick="switchTab('tutor')">
+              <div class="quick-icon">💡</div>
+              <h3>2. Ask a Topic</h3>
+              <p>Step-by-step explanations, math/science hints &amp; Bangla–English bilingual tutoring.</p>
+            </div>
+            <div class="quick-card" onclick="switchTab('exam')">
+              <div class="quick-icon">🎯</div>
+              <h3>3. Start Quiz</h3>
+              <p>Generate MCQs/short/broad exams, run timed tests &amp; analyze past papers.</p>
+            </div>
+          </div>
+
+          <!-- KPI Strip -->
+          <div class="stats-grid">
+            <div class="stat-card">
+              <span class="stat-label">Session PDFs</span>
+              <strong id="kpi-docs" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Quizzes Taken</span>
+              <strong id="kpi-quizzes" class="stat-value">0</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Average Score</span>
+              <strong id="kpi-avg-score" class="stat-value">0%</strong>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">Study Minutes Today</span>
+              <strong id="kpi-study-mins" class="stat-value">0m</strong>
+            </div>
+          </div>
+
+          <!-- Daily Goals & Badges -->
+          <div class="two-col-grid">
+            <div class="card">
+              <div class="card-header">
+                <h3>🎯 Daily Goals</h3>
+                <button class="btn btn-ghost btn-sm" onclick="openSettingsModal()">Edit Goals</button>
+              </div>
+              <div class="goal-list" id="daily-goals-container"></div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>🏆 Achievement Badges</h3>
+                <span class="muted" id="badge-count-label">0 / 6 unlocked</span>
+              </div>
+              <div class="badge-grid" id="badges-container"></div>
+            </div>
+          </div>
+
+          <!-- Charts -->
+          <div class="three-col-grid">
+            <div class="card">
+              <h3>Subject-Wise Quiz Scores</h3>
+              <div class="chart-box"><canvas id="chart-subject-scores"></canvas></div>
+            </div>
+            <div class="card">
+              <h3>Performance Trend</h3>
+              <div class="chart-box"><canvas id="chart-score-trend"></canvas></div>
+            </div>
+            <div class="card">
+              <h3>Syllabus Coverage</h3>
+              <div class="chart-box"><canvas id="chart-syllabus"></canvas></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODULE 1: AI DOCUMENT INTELLIGENCE -->
+        <section id="tab-documents" class="tab-panel">
+          <div class="two-col-grid">
+            <div class="card">
+              <h3>📤 Upload Study PDFs</h3>
+              <p class="muted">Files stay in your temporary server session (no database). Upload multiple PDFs to query or compare.</p>
+              <div class="upload-box">
+                <input type="file" id="pdf-upload-input" accept=".pdf" multiple />
+                <label class="checkbox-row">
+                  <input type="checkbox" id="pdf-ocr-toggle" />
+                  <span>Enable OCR fallback for scanned PDFs (<span id="ocr-cap-hint">checking...</span>)</span>
+                </label>
+                <button id="btn-upload-pdfs" class="btn btn-primary">Upload &amp; Index PDFs</button>
+              </div>
+
+              <div class="sub-section">
+                <div class="card-header">
+                  <h4>Session Documents</h4>
+                  <button id="btn-clear-docs" class="btn btn-ghost btn-sm">Clear Session</button>
+                </div>
+                <div id="doc-list" class="doc-list empty-state">No PDFs uploaded in this session yet.</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3>🔍 Ask, Summarize &amp; Compare</h3>
+              <div class="form-group">
+                <label for="doc-question-input">Ask a question about your uploaded PDF(s):</label>
+                <textarea id="doc-question-input" rows="3" placeholder="e.g. What are the main causes and formulas discussed on page 2?"></textarea>
+              </div>
+              <div class="btn-row">
+                <button id="btn-ask-docs" class="btn btn-primary">Ask PDF (RAG)</button>
+                <button id="btn-summarize-doc" class="btn btn-secondary">Summarize Selected</button>
+                <button id="btn-compare-docs" class="btn btn-secondary">Compare Selected (2+)</button>
+              </div>
+
+              <div id="doc-result-box" class="output-panel hidden">
+                <div class="output-toolbar">
+                  <span id="doc-result-meta" class="tag">Result</span>
+                  <div>
+                    <button class="btn btn-ghost btn-sm" onclick="copyTextFrom('doc-result-text')">📋 Copy</button>
+                    <button class="btn btn-ghost btn-sm" onclick="downloadTextFrom('doc-result-text', 'document-analysis.md')">⬇️ Download</button>
+                  </div>
+                </div>
+                <div id="doc-result-text" class="rendered-output"></div>
+                <div id="doc-citations-list" class="citations-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODULE 2: AI PERSONAL TUTOR -->
+        <section id="tab-tutor" class="tab-panel">
+          <div class="two-col-grid">
+            <div class="card">
+              <h3>🎓 Ask Your Personal Tutor</h3>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="tutor-subject">Subject</label>
+                  <select id="tutor-subject">
+                    <option>General</option>
+                    <option>Mathematics</option>
+                    <option>Physics</option>
+                    <option>Chemistry</option>
+                    <option>Biology</option>
+                    <option>Computer Science</option>
+                    <option>History</option>
+                    <option>Economics</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="tutor-mode">Learning Mode</label>
+                  <select id="tutor-mode">
+                    <option value="explain">Step-by-Step Explanation</option>
+                    <option value="guided">Guided Problem-Solving (Hints)</option>
+                    <option value="qa">Academic Q&amp;A</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="tutor-query">Topic, Concept, or Problem (Math / Science / Theory)</label>
+                <textarea id="tutor-query" rows="4" placeholder="e.g. Solve 2x + 6 = 14 step by step, OR Explain Newton's Second Law in Bangla-English mode"></textarea>
+              </div>
+              <label class="checkbox-row">
+                <input type="checkbox" id="tutor-use-docs" checked />
+                <span>Include context from uploaded session PDFs (if any)</span>
+              </label>
+              <button id="btn-tutor-ask" class="btn btn-primary">Teach Me</button>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3>Interactive Tutor Response</h3>
+                <div>
+                  <button class="btn btn-ghost btn-sm" onclick="copyTextFrom('tutor-output-wrap')">📋 Copy</button>
+                  <button class="btn btn-ghost btn-sm" onclick="downloadTextFrom('tutor-output-wrap', 'tutor-lesson.md')">⬇️ Download</button>
+                </div>
+              </div>
+              <div id="tutor-output-wrap" class="tutor-output">
+                <p class="muted">Ask any academic topic or math/science problem. Switch top-right Mode to <strong>Bangla–English</strong> for bilingual tutoring!</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODULE 3: SMART EXAM PREPARATION -->
+        <section id="tab-exam" class="tab-panel">
+          <div class="subtabs">
+            <button class="subtab-btn active" onclick="switchSubtab('exam', 'quiz')">Quiz &amp; Timed Exam</button>
+            <button class="subtab-btn" onclick="switchSubtab('exam', 'pastpapers')">Previous Question Paper Analysis</button>
+          </div>
+
+          <div id="exam-sub-quiz" class="subtab-panel active">
+            <div class="card">
+              <h3>📝 Generate Practice Quiz / Timed Exam</h3>
+              <div class="form-grid-4">
+                <div class="form-group">
+                  <label for="exam-subject">Subject</label>
+                  <input type="text" id="exam-subject" placeholder="e.g. Physics, Biology" value="General" />
+                </div>
+                <div class="form-group">
+                  <label for="exam-topic">Topic (optional if PDFs uploaded)</label>
+                  <input type="text" id="exam-topic" placeholder="e.g. Thermodynamics, Neural Networks" />
+                </div>
+                <div class="form-group">
+                  <label for="exam-type">Question Type</label>
+                  <select id="exam-type">
+                    <option value="mixed">Mixed (MCQ + Short + Broad)</option>
+                    <option value="mcq">MCQs Only</option>
+                    <option value="short">Short Questions</option>
+                    <option value="broad">Broad / Essay Questions</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="exam-difficulty">Difficulty</label>
+                  <select id="exam-difficulty">
+                    <option value="adaptive">Adaptive (Auto)</option>
+                    <option value="easy">Easy</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="hard">Hard</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row align-end">
+                <div class="form-group">
+                  <label for="exam-count">Questions</label>
+                  <input type="number" id="exam-count" min="1" max="15" value="5" />
+                </div>
+                <div class="form-group">
+                  <label for="exam-timer-mins">Timed Mode (Minutes, 0 = untimed)</label>
+                  <input type="number" id="exam-timer-mins" min="0" max="120" value="10" />
+                </div>
+                <label class="checkbox-row">
+                  <input type="checkbox" id="exam-use-pdfs" checked />
+                  <span>Use uploaded PDFs</span>
+                </label>
+                <button id="btn-generate-exam" class="btn btn-primary">Generate Exam</button>
+              </div>
+            </div>
+
+            <div id="active-exam-card" class="card hidden">
+              <div class="card-header">
+                <h3 id="active-exam-title">Active Exam</h3>
+                <div id="exam-countdown" class="countdown-badge hidden">10:00</div>
+              </div>
+              <div id="exam-questions-container"></div>
+              <div class="btn-row">
+                <button id="btn-submit-exam" class="btn btn-primary">Submit &amp; Evaluate Answers</button>
+              </div>
+            </div>
+
+            <div id="exam-result-card" class="card hidden"></div>
+          </div>
+
+          <div id="exam-sub-pastpapers" class="subtab-panel">
+            <div class="two-col-grid">
+              <div class="card">
+                <h3>📚 Previous Question Paper Analyzer</h3>
+                <p class="muted">Upload past exam PDFs or paste previous questions to spot frequent topics and question patterns.</p>
+                <div class="form-group">
+                  <label for="past-paper-files">Upload Past Paper PDF(s)</label>
+                  <input type="file" id="past-paper-files" accept=".pdf" multiple />
+                </div>
+                <div class="form-group">
+                  <label for="past-paper-text">Or Paste Past Questions</label>
+                  <textarea id="past-paper-text" rows="6" placeholder="1. Explain Newton's second law with examples.&#10;2. Derive the equation for kinetic energy.&#10;3. Define momentum and conservation of momentum."></textarea>
+                </div>
+                <button id="btn-analyze-papers" class="btn btn-primary">Analyze Frequency &amp; Topics</button>
+              </div>
+              <div class="card">
+                <h3>Topic Frequency Insights</h3>
+                <div id="past-paper-results" class="muted">Run analysis to see recurring topics and exam weightage.</div>
+                <div class="chart-box"><canvas id="chart-past-papers"></canvas></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODULE 4: PERSONALIZED LEARNING -->
+        <section id="tab-planner" class="tab-panel">
+          <div class="two-col-grid">
+            <div class="card">
+              <h3>🗓️ AI Study Planner (Daily / Weekly)</h3>
+              <div class="form-grid-3">
+                <div class="form-group">
+                  <label for="plan-subjects">Subjects (comma separated)</label>
+                  <input type="text" id="plan-subjects" value="Mathematics, Physics, Computer Science" />
+                </div>
+                <div class="form-group">
+                  <label for="plan-exam-date">Target Exam Date</label>
+                  <input type="date" id="plan-exam-date" />
+                </div>
+                <div class="form-group">
+                  <label for="plan-hours">Daily Hours</label>
+                  <input type="number" id="plan-hours" min="0.5" max="14" step="0.5" value="3" />
+                </div>
+              </div>
+              <div class="btn-row">
+                <button id="btn-generate-plan" class="btn btn-primary">Generate Smart Schedule</button>
+              </div>
+              <div class="inline-add-row">
+                <input type="text" id="manual-task-input" placeholder="Add custom study task..." />
+                <button id="btn-add-manual-task" class="btn btn-secondary btn-sm">Add Task</button>
+              </div>
+              <div id="planner-list" class="planner-list"></div>
+            </div>
+
+            <div class="card">
+              <h3>📈 Syllabus Coverage &amp; Weak Topics</h3>
+              <div class="inline-add-row">
+                <input type="text" id="syllabus-subject-input" placeholder="Subject (e.g. Biology)" />
+                <input type="text" id="syllabus-topic-input" placeholder="Chapter / Topic" />
+                <button id="btn-add-syllabus" class="btn btn-secondary btn-sm">Add</button>
+              </div>
+              <div id="syllabus-list" class="syllabus-list"></div>
+
+              <div class="sub-section">
+                <div class="card-header">
+                  <h4>🔁 Smart Revision &amp; Weak-Topic Alerts</h4>
+                  <button id="btn-refresh-adaptive" class="btn btn-ghost btn-sm">Refresh</button>
+                </div>
+                <div id="adaptive-insights-box" class="insights-box"></div>
+                <div id="revision-schedule-list" class="revision-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MODULE 5: SMART LEARNING TOOLS -->
+        <section id="tab-tools" class="tab-panel">
+          <div class="two-col-grid">
+            <div class="card">
+              <h3>🧠 Generators: Flashcards, Notes, Mind Maps &amp; Outlines</h3>
+              <div class="form-group">
+                <label for="tool-type">Select Tool</label>
+                <select id="tool-type">
+                  <option value="flashcards">Flashcards (Interactive Flip Cards)</option>
+                  <option value="notes">Structured Study Notes &amp; Summary</option>
+                  <option value="mindmap">Mind Map / Flowchart (Visual Diagram)</option>
+                  <option value="assignment">Assignment Outline</option>
+                  <option value="presentation">Presentation Slide Help</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="tool-topic">Topic (or leave blank to use uploaded PDFs)</label>
+                <input type="text" id="tool-topic" placeholder="e.g. Photosynthesis, Machine Learning Pipeline" />
+              </div>
+              <button id="btn-run-tool" class="btn btn-primary">Generate Resource</button>
+
+              <hr class="divider" />
+              <h4>🎙️ Lecture Audio Transcription &amp; Notes</h4>
+              <p class="muted">Upload lecture audio (requires OpenAI key) or use Live Microphone Dictation right in your browser.</p>
+              <div class="btn-row">
+                <input type="file" id="audio-upload-input" accept="audio/*" />
+                <button id="btn-upload-audio" class="btn btn-secondary btn-sm">Transcribe Audio File</button>
+              </div>
+              <div class="btn-row" style="margin-top: 8px;">
+                <button id="btn-live-mic" class="btn btn-ghost btn-sm">🎤 Start Live Dictation</button>
+                <button id="btn-format-transcript" class="btn btn-secondary btn-sm">Format Transcript to Notes</button>
+              </div>
+              <textarea id="transcript-box" rows="3" placeholder="Live speech transcript or pasted lecture text appears here..."></textarea>
+
+              <hr class="divider" />
+              <h4>✍️ Handwritten Note Recognition (Advanced)</h4>
+              <div class="btn-row">
+                <input type="file" id="handwriting-input" accept="image/*" />
+                <button id="btn-scan-handwriting" class="btn btn-secondary btn-sm">Recognize Notes</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h3 id="tool-output-title">Generated Learning Resource</h3>
+                <div>
+                  <button class="btn btn-ghost btn-sm" onclick="copyTextFrom('tool-output-area')">📋 Copy</button>
+                  <button class="btn btn-ghost btn-sm" onclick="downloadToolOutput()">⬇️ Download</button>
+                </div>
+              </div>
+              <div id="tool-output-area" class="tool-output-area">
+                <p class="muted">Select a tool and generate flashcards, mind maps, notes, outlines, or transcripts.</p>
+              </div>
+              <div id="mermaid-render-area" class="mermaid-box hidden"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Settings & Daily Goals Modal -->
+  <div id="settings-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card">
+      <div class="card-header">
+        <h3 id="settings-modal-title">⚙️ Session AI &amp; Goal Settings</h3>
+        <button class="btn btn-ghost btn-sm" onclick="closeSettingsModal()">✕</button>
+      </div>
+      <div class="form-group">
+        <label for="setting-provider">AI Provider Preset (Free-Tier Friendly)</label>
+        <select id="setting-provider">
+          <option value="builtin">Built-in NLP (100% Free, No API Key Needed)</option>
+          <option value="gemini">Google Gemini (Free Tier — aistudio.google.com)</option>
+          <option value="groq">Groq (Free Tier — console.groq.com)</option>
+          <option value="ollama">Ollama (100% Free Local — localhost:11434)</option>
+          <option value="openai">OpenAI (api.openai.com)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="setting-base-url">API Base URL</label>
+          <input type="text" id="setting-base-url" placeholder="https://generativelanguage.googleapis.com/v1beta/openai/" />
+        </div>
+        <div class="form-group">
+          <label for="setting-model">Model Name</label>
+          <input type="text" id="setting-model" placeholder="gemini-3.5-flash-lite" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="setting-api-key">API Key (stored in temporary Flask session only)</label>
+        <input type="password" id="setting-api-key" placeholder="Paste your free Gemini/Groq key (leave empty for Built-in NLP)" />
+      </div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label for="goal-minutes">Daily Study Minutes Goal</label>
+          <input type="number" id="goal-minutes" min="10" max="600" value="60" />
+        </div>
+        <div class="form-group">
+          <label for="goal-quizzes">Daily Quizzes Goal</label>
+          <input type="number" id="goal-quizzes" min="1" max="20" value="2" />
+        </div>
+        <div class="form-group">
+          <label for="goal-cards">Daily Flashcards Goal</label>
+          <input type="number" id="goal-cards" min="1" max="100" value="10" />
+        </div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-save-settings" class="btn btn-primary">Save Settings</button>
+        <button class="btn btn-ghost" onclick="closeSettingsModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="{{ url_for('static', filename='js/storage.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/pomodoro.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
